@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mg Zan Game Shop - Premium Dashboard</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <style>
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            background-color: #f4f4f4; 
+            margin: 0; 
+            /* padding-bottom: 70px;  <- Removed padding for hidden navbar */
+        }
+        
+        /* Navbar - Hidden as per image request */
+        .navbar { 
+            display: none !important;
+        }
+
+        /* Fixed Logout Button - Hidden */
+        #logout-nav-top {
+            display: none !important;
+        }
+
+        /* Overlay & Popups */
+        #overlay, #image-viewer, #success-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85); display: none; justify-content: center; align-items: center; z-index: 3000;
+        }
+        .msg-box { background: white; padding: 25px; border-radius: 15px; width: 320px; position: relative; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.2); max-height: 90vh; overflow-y: auto; }
+        .close-btn { position: absolute; top: 10px; right: 15px; cursor: pointer; font-weight: bold; font-size: 24px; color: #333; }
+        
+        /* UI Elements */
+        .container { padding: 20px; max-width: 800px; margin: auto; }
+        .section { display: none; background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); margin-top: 20px; }
+        
+        /* Force Register section to show and Others to stay hidden */
+        #register.section { display: block !important; }
+        #list, #admin-panel { display: none !important; }
+
+        input, select, button { width: 100%; padding: 12px; margin: 10px 0; border: 1px solid #ddd; border-radius: 8px; box-sizing: border-box; font-size: 15px;}
+        
+        /* Submit Button */
+        .submit-btn { 
+            background: #ccc; 
+            color: white; 
+            border: none; 
+            cursor: not-allowed; 
+            font-weight: bold; 
+            transition: 0.3s;
+            padding: 15px;
+            font-size: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+        .submit-btn.enabled { 
+            background: #28a745; 
+            cursor: pointer; 
+        }
+
+        /* Rank Design */
+        .rank-container { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 10px 0; }
+        .rank-btn { background: #eee; border: 2px solid #ddd; padding: 10px; border-radius: 5px; cursor: pointer; text-align: center; font-weight: bold; transition: 0.3s; }
+        .rank-btn.selected { background: #ffcc00; border-color: #e6b800; color: #000; }
+
+        /* Upload Style */
+        .upload-container { border: 2px dashed #28a745; border-radius: 10px; padding: 10px; text-align: center; cursor: pointer; margin: 10px 0; background: #f9fff9; overflow: hidden;}
+        .upload-icon { width: 50px; margin-bottom: 5px; }
+        #preview-img { max-width: 100%; height: auto; border-radius: 8px; display: none; margin: 10px auto; }
+
+        /* Checkbox */
+        .confirm-wrapper { display: flex; align-items: center; gap: 10px; font-size: 14px; margin: 15px 0; }
+        #confirm { width: 20px; height: 20px; cursor: pointer; }
+
+        /* Login Screen - Modified to look like provided screenshot */
+        #login-screen {
+            position: fixed; width: 100%; height: 100%; 
+            background: #2c3e50; /* Dark background as shown in image 2 */
+            z-index: 2000; display: flex; flex-direction: column; justify-content: center; align-items: center;
+        }
+        .login-box {
+            background: white; padding: 30px; border-radius: 20px; width: 85%; max-width: 320px; text-align: center;
+        }
+
+        /* Improved Loader Animation */
+        .loader-small {
+            border: 3px solid rgba(255, 255, 255, 0.3); /* Low opacity base circle */
+            border-top: 3px solid #ffffff; /* Solid white top for "spinning" effect */
+            border-radius: 50%; 
+            width: 20px; 
+            height: 20px;
+            animation: spin 0.8s linear infinite; 
+            display: none;
+        }
+        #chk-loader { 
+            border: 3px solid rgba(40, 167, 69, 0.2);
+            border-top: 3px solid #28a745; 
+        }
+
+        @keyframes spin { 
+            0% { transform: rotate(0deg); } 
+            100% { transform: rotate(360deg); } 
+        }
+
+        /* Success Message Styling */
+        .success-icon {
+            width: 60px;
+            height: 60px;
+            background: #28a745;
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 35px;
+            margin: 0 auto 15px;
+        }
+
+        /* Telegram Links Styling */
+        .tg-links-container {
+            text-align: left;
+            margin: 15px 0;
+            background: #f8f9fa;
+            padding: 10px;
+            border-radius: 10px;
+            border: 1px solid #eee;
+        }
+        .tg-link-item {
+            display: block;
+            color: #0088cc;
+            text-decoration: none;
+            font-weight: bold;
+            padding: 8px 0;
+            border-bottom: 1px solid #eee;
+            font-size: 14px;
+        }
+        .tg-link-item:last-child { border-bottom: none; }
+        .tg-link-item i { margin-right: 5px; }
+    </style>
+</head>
+<body>
+
+<div id="login-screen">
+    <div class="login-box">
+        <h2 style="margin-top:0; font-size: 22px;">ပြိုင်ပွဲသို့ စရင်းသွင်းရန်</h2>
+        <input type="text" id="tg-user" placeholder="telegram @username ထည့်ပါ">
+        <button onclick="login()" style="background: #0072ff; color: white; border: none; font-weight: bold; padding: 15px; border-radius: 10px;">ဝင်ရောက်မည်</button>
+    </div>
+</div>
+
+<div id="overlay">
+    <div class="msg-box">
+        <span class="close-btn" onclick="closeBox()">&times;</span>
+        <h3 id="msg-box-title">Welcome!</h3>
+        <p id="msg-box-body">Mg Zan Tiktok Acc ကို Follow မထားရသေးပါက follow ထားပေးပါ</p>
+        <a id="msg-box-link" href="https://www.tiktok.com/@golden_brother_game.shop?_r=1&_t=ZS-94gEzCfrzUe" target="_blank" style="color:#ff0050; font-weight:bold; text-decoration:none;">golden_brother_game.shop</a>
+    </div>
+</div>
+
+<div id="success-overlay">
+    <div class="msg-box">
+        <div class="success-icon">✓</div>
+        <h3 style="color: #28a745; margin-bottom: 5px;">အောင်မြင်ပါသည်။</h3>
+        <p style="font-size: 14px; margin-bottom: 10px;">စာရင်းသွင်းခြင်း အောင်မြင်သွားပါပြီ။ အောက်ပါ Group များသို့ ဝင်ထားပေးပါ။</p>
+        
+        <div class="tg-links-container">
+            <a href="https://t.me/mgzan2629672010" target="_blank" class="tg-link-item">🔹 Mg Zan Telegram Group</a>
+            <a href="https://t.me/player_gp201" target="_blank" class="tg-link-item">🔹 Player Group</a>
+            <a href="https://t.me/mgzanresellergp1" target="_blank" class="tg-link-item">🔹 Reseller Group</a>
+            <a href="https://t.me/mgzan201" target="_blank" class="tg-link-item">👤 Owner: @mgzan201</a>
+        </div>
+
+        <button onclick="location.reload()" style="background: #28a745; color: white; border: none; border-radius: 8px; cursor: pointer; margin-top: 5px;">အိုကေ</button>
+    </div>
+</div>
+
+<div class="container">
+    <div id="register" class="section">
+        <h1 style="margin-bottom: 25px;">Register Game Info</h1>
+        <input type="text" placeholder="In Game Name" id="ign" oninput="validateForm()">
+        <input type="number" pattern="\d*" inputmode="numeric" placeholder="Game ID (Number Only)" id="gid" oninput="validateForm()">
+        
+        <p style="text-align: left; margin-top: 15px; font-weight: 500;">High Rank (Select One):</p>
+        <div class="rank-container">
+            <div class="rank-btn" onclick="selectRank('Epic', this)">Epic</div>
+            <div class="rank-btn" onclick="selectRank('Legend', this)">Legend</div>
+            <div class="rank-btn" onclick="selectRank('Mythic', this)">Mythic</div>
+            <div class="rank-btn" onclick="selectRank('Mythical Honor', this)">Mythical Honor</div>
+            <div class="rank-btn" onclick="selectRank('Mythical Glory', this)">Mythical Glory</div>
+            <div class="rank-btn" onclick="selectRank('Mythical Immortal', this)">Mythical Immortal</div>
+        </div>
+        <input type="hidden" id="selectedRank" value="">
+
+        <p style="text-align: left; margin-top: 15px; font-weight: 500;">TikTok Follow Screenshot:</p>
+        <div class="upload-container" onclick="document.getElementById('proof').click()">
+            <img src="https://cdn-icons-png.flaticon.com/512/338/338922.png" id="up-icon" class="upload-icon">
+            <img id="preview-img">
+            <span id="file-name" style="display:block; color:#007bff; font-weight:bold;">ပုံထည့်ရန်နှိပ်ပါ</span>
+        </div>
+        <input type="file" id="proof" accept="image/*" style="display: none;" onchange="updateFileName(this)">
+
+        <div class="confirm-wrapper">
+            <input type="checkbox" id="confirm" onchange="handleCheckbox(this)">
+            <label for="confirm">အချက်အလက်များ မှန်ကန်ပါသည် ☑</label>
+            <div id="chk-loader" class="loader-small"></div>
+        </div>
+
+        <button id="main-submit-btn" class="submit-btn" onclick="submitData()" disabled>
+            <div id="btn-loader" class="loader-small"></div>
+            <span id="btn-text">Submit</span>
+        </button>
+    </div>
+
+    <div id="list" class="section"></div>
+    <div id="admin-panel" class="section"></div>
+</div>
+
+<div class="navbar"></div>
+
+<script>
+    const firebaseConfig = { databaseURL: "https://mgzandiamondsshop-default-rtdb.firebaseio.com/" };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+    
+    let isAdmin = false; 
+    const BOT_TOKEN = "7858270766:AAETCC1W6mIneY7-lhcrDvaNdcwaoRHcfEE";
+    const CHAT_ID = "7592705124";
+
+    function login() {
+        const user = document.getElementById('tg-user').value.trim();
+        if (!user || !user.includes("@")) return alert("Telegram username (@) ပါဝင်အောင် ထည့်ပေးပါ");
+        document.getElementById('login-screen').style.display = 'none';
+        document.getElementById('overlay').style.display = 'flex';
+    }
+
+    function closeBox() { document.getElementById('overlay').style.display = 'none'; }
+
+    function selectRank(rank, element) {
+        document.querySelectorAll('.rank-btn').forEach(btn => btn.classList.remove('selected'));
+        element.classList.add('selected');
+        document.getElementById('selectedRank').value = rank;
+        validateForm(); 
+    }
+
+    let tempImageBase64 = "";
+    function updateFileName(input) {
+        const preview = document.getElementById('preview-img');
+        const icon = document.getElementById('up-icon');
+        const label = document.getElementById('file-name');
+        if (input.files.length > 0) {
+            const file = input.files[0];
+            label.innerText = "Selected: " + file.name;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                tempImageBase64 = e.target.result;
+                preview.src = e.target.result;
+                preview.style.display = "block";
+                icon.style.display = "none";
+            }
+            reader.readAsDataURL(file);
+        }
+        validateForm(); 
+    }
+
+    function handleCheckbox(cb) {
+        if(cb.checked) {
+            cb.style.display = "none";
+            document.getElementById('chk-loader').style.display = "inline-block";
+            setTimeout(() => {
+                document.getElementById('chk-loader').style.display = "none";
+                cb.style.display = "inline-block";
+                validateForm();
+            }, 800);
+        } else {
+            validateForm();
+        }
+    }
+
+    function validateForm() {
+        const ign = document.getElementById('ign').value.trim();
+        const gid = document.getElementById('gid').value.trim();
+        const rank = document.getElementById('selectedRank').value;
+        const proof = document.getElementById('proof').files.length;
+        const check = document.getElementById('confirm').checked;
+        const btn = document.getElementById('main-submit-btn');
+
+        if (ign && gid && rank && proof > 0 && check) {
+            btn.disabled = false;
+            btn.classList.add('enabled');
+        } else {
+            btn.disabled = true;
+            btn.classList.remove('enabled');
+        }
+    }
+
+    async function submitData() {
+        const ign = document.getElementById('ign').value.trim();
+        const gid = document.getElementById('gid').value.trim();
+        const rank = document.getElementById('selectedRank').value;
+        const photoFile = document.getElementById('proof').files[0];
+        const btn = document.getElementById('main-submit-btn');
+        const loader = document.getElementById('btn-loader');
+        const btnText = document.getElementById('btn-text');
+
+        // Show Loading
+        btnText.innerText = "Processing...";
+        loader.style.display = "inline-block";
+        btn.disabled = true;
+
+        const formData = new FormData();
+        formData.append("chat_id", CHAT_ID);
+        formData.append("photo", photoFile);
+        formData.append("caption", `🔔 New Registration\n👤 Name: ${ign}\n🆔 ID: ${gid}\n📊 Rank: ${rank}`);
+
+        try {
+            await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendPhoto`, {
+                method: "POST",
+                body: formData
+            });
+            
+            db.ref('members').push({
+                ign: ign, gid: gid, rank: rank, img: tempImageBase64, status: "pending"
+            }).then(() => {
+                // Hide processing and show success popup
+                loader.style.display = "none";
+                btnText.innerText = "Submitted";
+                document.getElementById('success-overlay').style.display = 'flex';
+            });
+        } catch (err) {
+            alert("Error: " + err);
+            btnText.innerText = "Submit";
+            loader.style.display = "none";
+            btn.disabled = false;
+        }
+    }
+</script>
+</body>
+</html>
